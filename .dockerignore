@@ -1,0 +1,11 @@
+.git
+.venv
+venv
+.qdrant
+.models
+data
+results
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.env
