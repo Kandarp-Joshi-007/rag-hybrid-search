@@ -1,0 +1,54 @@
+name: Full eval (with LLM)
+
+# Manual: end-to-end answer quality (faithfulness, citation precision, refusals).
+# Uses a small local model through Ollama by default, so it costs nothing.
+# Pick another provider by adding OPENAI_API_KEY / ANTHROPIC_API_KEY repo secrets.
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "ollama | openai | anthropic"
+        default: ollama
+      model:
+        description: "model name (empty = provider default)"
+        default: "qwen2.5:3b"
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      RAG_MODEL_CACHE_DIR: ${{ github.workspace }}/.models
+      RAG_QDRANT_LOCATION: local:.qdrant
+      RAG_LLM_PROVIDER: ${{ inputs.provider }}
+      RAG_LLM_MODEL: ${{ inputs.model }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: models-${{ hashFiles('src/rag/config.py') }}
+      - name: Start Ollama
+        if: inputs.provider == 'ollama'
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve > /tmp/ollama.log 2>&1 &
+          sleep 5
+          ollama pull "${{ inputs.model }}"
+      - run: python scripts/fetch_corpus.py
+      - run: python -m eval.run_eval --skip-retrieval --generate --judge
+      - run: cat results/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eval-full-results
+          path: results/
