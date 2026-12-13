@@ -1,0 +1,28 @@
+# docker compose up --build
+# then: docker compose exec api rag ingest   (first run indexes the corpus)
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports: ["6333:6333"]
+    volumes: [qdrant_data:/qdrant/storage]
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on: [qdrant]
+    ports: ["8000:8000"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      RAG_QDRANT_LOCATION: http://qdrant:6333
+      RAG_CORPUS_DIR: /app/data/corpus
+      # Talk to Ollama running on the host machine (Docker Desktop / Linux with host-gateway)
+      RAG_LLM_BASE_URL: ${RAG_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
