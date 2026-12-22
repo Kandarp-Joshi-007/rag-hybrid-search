@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Handbook Q&amp;A · RAG Hybrid Search</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --muted:#8b93a7; --text:#e8ebf2; --accent:#6aa9ff; --ok:#3fb37f; --bad:#e5534b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.55 system-ui, -apple-system, Segoe UI, sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { color: var(--muted); margin: 0 0 20px; }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; padding:12px 14px; border-radius:10px; border:1px solid #2a2f3a; background:var(--panel); color:var(--text); font-size:15px; }
+  select, button { padding:10px 12px; border-radius:10px; border:1px solid #2a2f3a; background:var(--panel); color:var(--text); }
+  button { background: var(--accent); color:#0b1020; font-weight:600; border:none; cursor:pointer; }
+  .card { background:var(--panel); border:1px solid #232835; border-radius:12px; padding:16px 18px; margin-top:16px; }
+  .answer { white-space: pre-wrap; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; margin-right:6px; }
+  .ok { background:rgba(63,179,127,.15); color:var(--ok); } .bad { background:rgba(229,83,75,.15); color:var(--bad); }
+  .muted { color: var(--muted); font-size: 13px; }
+  ol { padding-left: 20px; margin: 6px 0 0; } li { margin: 6px 0; }
+  .sent { margin: 4px 0; font-size: 14px; }
+  code { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Handbook Q&amp;A</h1>
+  <p class="sub">Hybrid search (dense + BM25, RRF) → cross-encoder rerank → grounded answer → citation check.</p>
+  <form id="f">
+    <input id="q" type="text" placeholder="e.g. How many days off are we expected to take?" autofocus />
+    <select id="mode">
+      <option value="hybrid_rerank">hybrid + rerank</option>
+      <option value="hybrid">hybrid (RRF)</option>
+      <option value="dense">dense only</option>
+      <option value="bm25">BM25 only</option>
+    </select>
+    <button>Ask</button>
+  </form>
+  <div id="out"></div>
+</main>
+<script>
+const out = document.getElementById("out");
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+document.getElementById("f").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const question = document.getElementById("q").value.trim();
+  if (!question) return;
+  out.innerHTML = `<div class="card"><div class="answer" id="ans"></div><div id="meta" class="muted">retrieving…</div></div><div class="card" id="src"></div>`;
+  const ans = document.getElementById("ans"), meta = document.getElementById("meta"), src = document.getElementById("src");
+
+  const res = await fetch("/query/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question, mode: document.getElementById("mode").value }),
+  });
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let idx;
+    while ((idx = buf.search(/\r?\n\r?\n/)) >= 0) {
+      const raw = buf.slice(0, idx); buf = buf.slice(idx).replace(/^\r?\n\r?\n/, "");
+      let event = "message", data = "";
+      for (const line of raw.split(/\r?\n/)) {
+        if (line.startsWith("event:")) event = line.slice(6).trim();
+        else if (line.startsWith("data:")) data += line.slice(5).trimStart();
+      }
+      if (!data) continue;
+      const msg = JSON.parse(data);
+      if (event === "sources") {
+        meta.textContent = "generating…";
+        src.innerHTML = "<b>Retrieved</b><ol>" + msg.sources.map((s) =>
+          `<li>${esc(s.title)} <code>${esc(s.doc_id)}</code> <span class="muted">score ${s.score.toFixed(3)}</span></li>`).join("") + "</ol>";
+      } else if (event === "token") {
+        ans.textContent += msg.text;
+      } else if (event === "final") {
+        ans.textContent = msg.answer;
+        const v = msg.verification;
+        let html = msg.refused
+          ? `<span class="badge bad">refused: ${esc(msg.refusal_reason || "")}</span>`
+          : `<span class="badge ok">answered</span>`;
+        if (v) html += `<span class="badge ${v.citation_precision >= 0.5 ? "ok" : "bad"}">citation precision ${(v.citation_precision * 100).toFixed(0)}%</span>`;
+        html += `<span class="muted">${esc(msg.provider || "")}/${esc(msg.model || "")} · ${Math.round(msg.timings_ms.total || 0)} ms</span>`;
+        if (v) html += v.sentences.map((s) => `<div class="sent">${s.supported ? "✅" : "⚠️"} ${esc(s.sentence)} <span class="muted">(${s.score.toFixed(2)})</span></div>`).join("");
+        if (msg.draft) html += `<div class="sent muted">Withheld draft: ${esc(msg.draft)}</div>`;
+        meta.innerHTML = html;
+      } else if (event === "error") {
+        meta.innerHTML = `<span class="badge bad">error</span> ${esc(msg.detail)}`;
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>

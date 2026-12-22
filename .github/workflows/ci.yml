@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Lint
+        run: |
+          ruff check .
+          black --check .
+      - name: Security scan
+        run: bandit -q -r src
+      - name: Unit tests
+        run: pytest --cov=rag --cov-report=term-missing
+
+  eval-gate:
+    # Retrieval quality is a release criterion: this job fails the build if
+    # recall/MRR on the labelled question set drops below eval/thresholds.json.
+    needs: lint-test
+    runs-on: ubuntu-latest
+    env:
+      RAG_MODEL_CACHE_DIR: ${{ github.workspace }}/.models
+      RAG_QDRANT_LOCATION: local:.qdrant
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/cache@v4
+        with:
+          path: .models
+          key: models-${{ hashFiles('src/rag/config.py') }}
+      - name: Fetch pinned corpus
+        run: python scripts/fetch_corpus.py
+      - name: Retrieval eval + gate
+        run: |
+          python -m eval.run_eval --chunkers markdown fixed --gate eval/thresholds.json
+          cat results/latest.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: results/

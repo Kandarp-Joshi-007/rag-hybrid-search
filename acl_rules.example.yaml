@@ -1,0 +1,5 @@
+# doc_id glob -> groups allowed to see it. First match wins; unmatched docs are public.
+# Query with header `X-User-Groups: people-ops` to see restricted docs.
+"people/compensation.mdx": ["people-ops", "exec"]
+"people/grievances.md": ["people-ops"]
+"exec/*": ["exec"]
