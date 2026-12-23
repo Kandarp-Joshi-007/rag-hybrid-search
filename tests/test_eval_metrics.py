@@ -44,3 +44,28 @@ def test_question_file_is_well_formed() -> None:
     for r in rows:
         q = EvalQuestion.from_json(r)
         assert (q.gold_docs and q.evidence) if q.answerable else not q.gold_docs
+
+
+def test_every_question_has_a_split_with_both_kinds() -> None:
+    path = Path(__file__).parents[1] / "eval" / "questions.jsonl"
+    qs = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    kinds = {(q["split"], q["answerable"]) for q in qs}
+    assert kinds == {("tune", True), ("tune", False), ("holdout", True), ("holdout", False)}
+
+
+def test_support_pairs_match_the_questions() -> None:
+    root = Path(__file__).parents[1] / "eval"
+    qs = {
+        q["id"]: q
+        for q in map(json.loads, (root / "questions.jsonl").read_text("utf-8").splitlines())
+    }
+    pairs = [json.loads(x) for x in (root / "support_pairs.jsonl").read_text("utf-8").splitlines()]
+    false_ids = [p["question_id"] for p in pairs if not p["supported"]]
+    true_ids = [p["question_id"] for p in pairs if p["supported"]]
+    assert sorted(false_ids) == sorted(qs)
+    assert sorted(true_ids) == sorted(i for i, q in qs.items() if q["answerable"])
+
+
+def test_checked_in_thresholds_can_fail() -> None:
+    path = Path(__file__).parents[1] / "eval" / "thresholds.json"
+    assert all(v > 0 for v in json.loads(path.read_text()).values())

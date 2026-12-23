@@ -8,6 +8,10 @@ End-to-end generation eval (uses the configured LLM provider):
 
     python -m eval.run_eval --generate
 
+Citation checker on labelled true/false claims (no LLM needed, runs in CI):
+
+    python -m eval.run_eval --skip-retrieval --checker
+
 CI gate (exit code 1 if any metric falls below eval/thresholds.json):
 
     python -m eval.run_eval --gate eval/thresholds.json
@@ -28,16 +32,19 @@ from eval.metrics import (
     EvalQuestion,
     doc_hit_at_k,
     hit_at_k,
+    is_relevant,
     mean,
     percentile,
     reciprocal_rank,
     relevance_vector,
 )
 from rag.config import Settings, get_settings
-from rag.factory import build_components, build_retriever, build_service
+from rag.factory import build_components, build_retriever, build_scorer, build_service
+from rag.generation.verify import Source
 from rag.ingest.chunking import make_chunker
 from rag.ingest.loaders import iter_documents
 from rag.ingest.pipeline import ingest
+from rag.llm.base import make_llm
 from rag.service import QueryOptions
 
 log = logging.getLogger("eval")
@@ -130,6 +137,60 @@ def _summarise(per_q: list[dict]) -> dict[str, float]:
 
 
 # --------------------------------------------------------------------------------------
+def eval_checker(s: Settings, questions: list[EvalQuestion], pairs_path: Path) -> dict:
+    """Does the citation checker accept true claims and reject false ones?
+
+    A true claim is checked against the chunk holding the question's evidence; the matching
+    false claim changes one fact and is checked against the same chunk. Claims about
+    unanswerable questions are checked against every chunk of a related document.
+    """
+    scorer = build_scorer(s, make_llm(s))
+    if scorer is None:
+        raise ValueError("--checker needs RAG_VERIFIER=nli or llm")
+    by_id = {q.id: q for q in questions}
+    chunker = make_chunker(s.chunker, s.chunk_max_words, s.chunk_overlap_words)
+    chunks = {d.doc_id: chunker.split(d) for d in iter_documents(s.corpus_dir)}
+    rows: list[dict[str, Any]] = []
+    pairs: list[tuple[Source, str]] = []
+    owner: list[int] = []
+    for line in pairs_path.read_text(encoding="utf-8").splitlines():
+        p = json.loads(line)
+        if (q := by_id.get(p["question_id"])) is None:
+            continue
+        if q.answerable:
+            found = [c for g in q.gold_docs for c in chunks[g] if is_relevant(q, c.doc_id, c.text)][
+                :1
+            ]
+        else:
+            found = chunks[p["doc_id"]]
+        if not found:
+            raise ValueError(f"{q.id}: no chunk to check the claim against")
+        for c in found:
+            pairs.append((Source(c.text, c.breadcrumb), p["claim"]))
+            owner.append(len(rows))
+        rows.append({**p, "split": q.split, "score": 0.0})
+    for i, score in zip(owner, scorer.support(pairs), strict=True):
+        rows[i]["score"] = max(rows[i]["score"], round(score, 4))
+    for r in rows:
+        r["accepted"] = r["score"] >= s.support_threshold
+
+    def summarise(subset: list[dict[str, Any]]) -> dict[str, float]:
+        true = [r for r in subset if r["supported"]]
+        false = [r for r in subset if not r["supported"]]
+        return {
+            "true_claims": len(true),
+            "true_accepted_rate": round(mean([float(r["accepted"]) for r in true]), 4),
+            "false_claims": len(false),
+            "false_rejected_rate": round(mean([float(not r["accepted"]) for r in false]), 4),
+        }
+
+    summary = {"all": summarise(rows)}
+    for split in ("tune", "holdout"):
+        summary[split] = summarise([r for r in rows if r["split"] == split])
+    return {"summary": summary, "per_claim": rows}
+
+
+# --------------------------------------------------------------------------------------
 def eval_generation(s: Settings, questions: list[EvalQuestion], judge: bool) -> dict:
     s, comps, _ = prepare_index(s, s.chunker)
     svc = build_service(s, comps)
@@ -143,6 +204,7 @@ def eval_generation(s: Settings, questions: list[EvalQuestion], judge: bool) -> 
         row: dict[str, Any] = {
             "id": q.id,
             "category": q.category,
+            "split": q.split,
             "answerable": q.answerable,
             "refused": a.refused,
             "refusal_reason": a.refusal_reason,
@@ -158,6 +220,15 @@ def eval_generation(s: Settings, questions: list[EvalQuestion], judge: bool) -> 
         rows.append(row)
         log.info("[gen] %s refused=%s %s", q.id, a.refused, a.text[:90].replace("\n", " "))
 
+    summary: dict[str, Any] = {"provider": svc.llm.provider, "model": svc.llm.model}
+    summary |= _summarise_generation(rows)
+    for split in ("tune", "holdout"):
+        if subset := [r for r in rows if r["split"] == split]:
+            summary[f"by_split/{split}"] = _summarise_generation(subset)
+    return {"summary": summary, "per_question": rows}
+
+
+def _summarise_generation(rows: list[dict[str, Any]]) -> dict[str, float]:
     ans = [r for r in rows if r["answerable"]]
     unans = [r for r in rows if not r["answerable"]]
     answered = [r for r in ans if not r["refused"]]
@@ -166,8 +237,6 @@ def eval_generation(s: Settings, questions: list[EvalQuestion], judge: bool) -> 
     # so it measures the generator, not just what the guardrail let through.
     drafted = [r for r in rows if r["supported_fraction"] is not None]
     summary = {
-        "provider": svc.llm.provider,
-        "model": svc.llm.model,
         "answer_rate": round(len(answered) / len(ans), 4) if ans else 0.0,
         "correct_refusal_rate": round(mean([1.0 if r["refused"] else 0.0 for r in unans]), 4),
         "faithfulness": round(mean([r["supported_fraction"] for r in drafted]), 4),
@@ -181,7 +250,7 @@ def eval_generation(s: Settings, questions: list[EvalQuestion], judge: bool) -> 
     judged = [r["correct"] for r in rows if "correct" in r]
     if judged:
         summary["answer_correctness"] = round(mean([1.0 if c else 0.0 for c in judged]), 4)
-    return {"summary": summary, "per_question": rows}
+    return summary
 
 
 def _judge_correct(llm: Any, q: EvalQuestion, answer: str) -> bool:
@@ -227,16 +296,34 @@ def to_markdown(results: dict) -> str:
             for mode, m in r["modes"].items():
                 vals = [f"{m['summary'][f'by_category/{c}']['hit@5']:.3f}" for c in cats]
                 lines.append(f"| {chunker} | {mode} | " + " | ".join(vals) + " |")
+    if "checker" in results:
+        lines += [
+            "",
+            "### Citation checker",
+            "",
+            "| Questions | True claims accepted | False claims rejected |",
+            "|---|---|---|",
+        ]
+        for split, c in results["checker"]["summary"].items():
+            lines.append(
+                f"| {split} | {c['true_accepted_rate']:.3f} (n={c['true_claims']}) "
+                f"| {c['false_rejected_rate']:.3f} (n={c['false_claims']}) |"
+            )
     if "generation" in results:
         g = results["generation"]["summary"]
         lines += [
             "",
             f"### End-to-end ({g['provider']} / {g['model']})",
             "",
-            "| Metric | Value |",
-            "|---|---|",
+            "| Metric | All | Tune | Holdout |",
+            "|---|---|---|---|",
         ]
-        lines += [f"| {k} | {v} |" for k, v in g.items() if k not in ("provider", "model")]
+        tune, holdout = g.get("by_split/tune", {}), g.get("by_split/holdout", {})
+        lines += [
+            f"| {k} | {v} | {tune.get(k, '-')} | {holdout.get(k, '-')} |"
+            for k, v in g.items()
+            if k not in ("provider", "model") and "/" not in k
+        ]
     return "\n".join(lines) + "\n"
 
 
@@ -261,6 +348,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--chunkers", nargs="+", default=["markdown"], choices=["markdown", "fixed"])
     p.add_argument("--generate", action="store_true", help="also run end-to-end answer eval")
     p.add_argument("--judge", action="store_true", help="LLM-judge answer correctness")
+    p.add_argument("--checker", action="store_true", help="also test the citation checker")
+    p.add_argument("--pairs", type=Path, default=ROOT / "support_pairs.jsonl")
     p.add_argument("--skip-retrieval", action="store_true")
     p.add_argument("--limit", type=int, default=0, help="only use the first N questions")
     p.add_argument("--out", type=Path, default=Path("results"))
@@ -284,6 +373,10 @@ def main(argv: list[str] | None = None) -> int:
             "chunk_max_words": s.chunk_max_words,
             "chunk_overlap_words": s.chunk_overlap_words,
             "candidate_k": s.candidate_k,
+            "verifier": s.verifier,
+            "nli_model": s.nli_model,
+            "nli_window_sentences": s.nli_window_sentences,
+            "support_threshold": s.support_threshold,
             "questions": len(questions),
         },
     }
@@ -291,6 +384,8 @@ def main(argv: list[str] | None = None) -> int:
         results["retrieval"] = {
             c: eval_retrieval(s, c, args.modes, questions) for c in args.chunkers
         }
+    if args.checker:
+        results["checker"] = eval_checker(s, questions, args.pairs)
     if args.generate:
         results["generation"] = eval_generation(s, questions, args.judge)
 
