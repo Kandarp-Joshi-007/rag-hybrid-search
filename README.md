@@ -9,7 +9,47 @@ is measured and improved, how answers are kept grounded, and what happens when t
 answer isn't in the docs.
 
 <!-- RESULTS:START -->
-> Results are produced by `python -m eval.run_eval` and pasted here. See [Evaluation](#evaluation).
+## Results
+
+Measured on 66 hand-labelled questions, on a laptop (Ryzen 7 4800H, 16 GB RAM, RTX 3050 Laptop
+4 GB). See [Evaluation](#evaluation) for what each metric means.
+
+**Retrieval** (58 answerable questions, run 11 December 2026)
+
+| Chunker | Mode | Hit@1 | Hit@3 | Hit@5 | Hit@10 | MRR@10 | Doc hit@5 | p50 ms |
+|---|---|---|---|---|---|---|---|---|
+| markdown | bm25 | 0.448 | 0.655 | 0.724 | 0.828 | 0.567 | 0.897 | 68 |
+| markdown | dense | 0.448 | 0.603 | 0.707 | 0.759 | 0.544 | 0.862 | 18 |
+| markdown | hybrid | 0.466 | 0.707 | 0.810 | 0.845 | 0.598 | 0.931 | 91 |
+| markdown | hybrid_rerank | 0.534 | 0.741 | 0.810 | 0.897 | 0.641 | 0.897 | 1566 |
+| fixed | bm25 | 0.431 | 0.707 | 0.793 | 0.828 | 0.578 | 0.879 | 66 |
+| fixed | dense | 0.448 | 0.690 | 0.759 | 0.776 | 0.579 | 0.810 | 16 |
+| fixed | hybrid | 0.569 | 0.776 | 0.828 | 0.845 | 0.675 | 0.914 | 98 |
+| fixed | hybrid_rerank | 0.603 | 0.741 | 0.810 | 0.879 | 0.688 | 0.897 | 1923 |
+
+- Hybrid search beats BM25 or dense alone on Hit@5 with both chunkers. Reranking raises MRR@10
+  further, but leaves Hit@5 flat or slightly lower and takes about 1.5 to 2 s per query on CPU.
+- The fixed-size chunker scores a higher MRR@10 than the default heading-aware one. With
+  reranking the gap is small: it ranks better on 15 questions, worse on 13 and ties on 30.
+
+**End to end** (`qwen2.5:7b` Q4_K_M through Ollama with a 4096-token context, markdown chunker,
+hybrid + rerank, run 22 December 2026)
+
+| Metric | Score |
+|---|---|
+| Correct refusal rate (8 unanswerable) | 1.000 |
+| Answer rate (58 answerable) | 0.310 |
+| Answer correctness, LLM judge (the 18 answered) | 0.778 |
+| Faithfulness (NLI, including withheld drafts) | 0.297 |
+| Citation precision (the 18 answered) | 0.769 |
+| Answers citing a relevant chunk (the 18 answered) | 0.667 |
+| Latency p50 / p95 | 8.7 s / 17.0 s |
+
+- **The citation checker is too strict.** It withheld 37 of the 58 answerable questions. The same
+  LLM judge marked 31 of those 37 drafts correct, and some nearly quote the source. The small NLI
+  model often misses support inside a long passage, so the low answer rate and faithfulness mostly
+  measure the checker, not the LLM.
+- **Treat the judge scores as weak evidence.** The same 7B model wrote the answers and judged them.
 <!-- RESULTS:END -->
 
 ## Architecture
@@ -146,7 +186,7 @@ evidence phrase is missing from its document.
 | Answer correctness | LLM judge: does the answer agree with the reference answer (`--judge`) |
 
 ```bash
-python -m eval.run_eval --chunkers markdown fixed     # retrieval ablation, about 2 min on CPU
+python -m eval.run_eval --chunkers markdown fixed     # retrieval ablation; the first run also builds both indexes
 python -m eval.run_eval --skip-retrieval --generate --judge
 ```
 
