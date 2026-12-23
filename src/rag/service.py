@@ -22,7 +22,7 @@ from typing import Any
 from rag.cache import TTLCache
 from rag.config import RetrievalMode, Settings
 from rag.generation.prompts import REFUSAL_TOKEN, SYSTEM_PROMPT, build_answer_prompt
-from rag.generation.verify import SupportScorer, extract_citations, verify_answer
+from rag.generation.verify import Source, SupportScorer, extract_citations, verify_answer
 from rag.llm.base import LLM, Message
 from rag.models import Answer, Citation, ScoredChunk, Verification
 from rag.retrieval.retriever import Retriever
@@ -141,7 +141,10 @@ class RAGService:
                 verification = verify_answer(
                     text,
                     cites,
-                    {n: chunks[n - 1].chunk.text for n in cites},
+                    {
+                        n: Source(chunks[n - 1].chunk.text, chunks[n - 1].chunk.breadcrumb)
+                        for n in cites
+                    },
                     self.scorer,
                     self.s.support_threshold,
                 )

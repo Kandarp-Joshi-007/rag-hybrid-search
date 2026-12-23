@@ -1,4 +1,6 @@
 {
-  "retrieval.markdown.modes.hybrid_rerank.summary.hit@5": 0.0,
-  "retrieval.markdown.modes.hybrid_rerank.summary.mrr@10": 0.0
+  "retrieval.markdown.modes.hybrid_rerank.summary.hit@5": 0.77,
+  "retrieval.markdown.modes.hybrid_rerank.summary.mrr@10": 0.61,
+  "checker.summary.all.true_accepted_rate": 0.82,
+  "checker.summary.all.false_rejected_rate": 0.95
 }

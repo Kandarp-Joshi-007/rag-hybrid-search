@@ -29,6 +29,7 @@ rag ask "How many days off do we take?"
 rag serve                             # http://127.0.0.1:8000
 pytest                                # unit tests, no models or network
 python -m eval.run_eval --chunkers markdown fixed   # retrieval ablation
+python -m eval.run_eval --skip-retrieval --checker  # citation checker on true/false claims
 python -m eval.run_eval --generate --judge          # end-to-end with the configured LLM
 ruff check . && black --check . && bandit -q -r src
 ```
@@ -50,6 +51,7 @@ This repo follows the [ECC](https://github.com/affaan-m/ecc) rules copied into
 - Any change to chunking, retrieval, prompts or verification must be accompanied by an
   eval run; paste the before/after table in the PR. CI fails if `eval/thresholds.json`
   is not met.
+- Choose settings on `"split": "tune"` questions only; report `holdout` scores separately.
 - Do not add LangChain/LlamaIndex: the point is that every stage is explicit and testable.
 - New LLM backends implement `complete` + `stream` and register with `@register("name")`.
 - Keep `eval/questions.jsonl` labels valid: `python -m eval.run_eval` refuses to run if an

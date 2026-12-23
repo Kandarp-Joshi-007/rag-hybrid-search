@@ -32,8 +32,8 @@ jobs:
         run: pytest --cov=rag --cov-report=term-missing
 
   eval-gate:
-    # Retrieval quality is a release criterion: this job fails the build if
-    # recall/MRR on the labelled question set drops below eval/thresholds.json.
+    # Quality is a release criterion: this job fails the build if retrieval or
+    # citation-checker scores on the labelled set drop below eval/thresholds.json.
     needs: lint-test
     runs-on: ubuntu-latest
     env:
@@ -52,9 +52,9 @@ jobs:
           key: models-${{ hashFiles('src/rag/config.py') }}
       - name: Fetch pinned corpus
         run: python scripts/fetch_corpus.py
-      - name: Retrieval eval + gate
+      - name: Retrieval and checker eval + gate
         run: |
-          python -m eval.run_eval --chunkers markdown fixed --gate eval/thresholds.json
+          python -m eval.run_eval --chunkers markdown fixed --checker --gate eval/thresholds.json
           cat results/latest.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

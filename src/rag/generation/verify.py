@@ -9,7 +9,9 @@ An LLM can produce "[3]" after a sentence that source 3 never says. We check eve
 Scorers:
 * ``NLIScorer`` - a small natural-language-inference cross-encoder
   (DeBERTa-v3-xsmall, ONNX). P(entailment | premise=source, hypothesis=sentence).
-  Local, cheap, deterministic. Default.
+  Local, cheap, deterministic. Default. NLI models are trained on premises of a
+  sentence or two and score a correct claim near zero when the premise is a whole
+  chunk, so each source is read in short overlapping windows and the best one counts.
 * ``LLMJudgeScorer`` - asks the configured LLM "SUPPORTED/UNSUPPORTED". Better on
   paraphrase and multi-hop, but slower and costs tokens.
 
@@ -23,6 +25,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
@@ -37,8 +40,16 @@ _CITE = re.compile(r"\[(\d+(?:\s*,\s*\d+)*)\]")
 _SENT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(*\-])|\n+")
 
 
+@dataclass(frozen=True)
+class Source:
+    """A cited passage. ``heading`` says what it is about, e.g. "Payroll > UK"."""
+
+    text: str
+    heading: str = ""
+
+
 class SupportScorer(Protocol):
-    def support(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+    def support(self, pairs: Sequence[tuple[Source, str]]) -> list[float]:
         """For each (premise, hypothesis) return P(premise supports hypothesis) in [0, 1]."""
         ...
 
@@ -59,15 +70,32 @@ def strip_citations(sentence: str) -> str:
     return re.sub(r"\s+", " ", _CITE.sub("", sentence)).strip()
 
 
+def source_windows(source: Source, max_sentences: int) -> list[str]:
+    """Every run of 1..max_sentences consecutive sentences, each under the source's heading.
+
+    ``max_sentences=0`` returns the whole passage as a single window.
+    """
+    prefix = f"{source.heading}. " if source.heading else ""
+    units = [u.strip() for u in _SENT.split(source.text) if len(u.strip()) > 1]
+    if max_sentences < 1 or not units:
+        return [prefix + source.text]
+    sizes = range(1, min(max_sentences, len(units)) + 1)
+    return [
+        prefix + " ".join(units[i : i + size])
+        for size in sizes
+        for i in range(len(units) - size + 1)
+    ]
+
+
 def verify_answer(
     answer: str,
     citations: dict[int, Citation],
-    source_texts: dict[int, str],
+    sources: dict[int, Source],
     scorer: SupportScorer,
     threshold: float,
 ) -> Verification:
     sentences = split_sentences(answer)
-    pairs: list[tuple[str, str]] = []
+    pairs: list[tuple[Source, str]] = []
     index: list[tuple[int, int]] = []  # (sentence_idx, citation_number)
     cited_by_sentence: list[tuple[int, ...]] = []
     uncited = 0
@@ -81,7 +109,7 @@ def verify_answer(
                 uncited += 1
             continue
         for n in nums:
-            pairs.append((source_texts[n], claim))
+            pairs.append((sources[n], claim))
             index.append((si, n))
 
     scores = scorer.support(pairs) if pairs else []
@@ -123,6 +151,7 @@ class NLIScorer:
         cache_dir: str | None = None,
         revision: str | None = None,
         max_length: int = 512,
+        window_sentences: int = 3,
     ):
         import onnxruntime as ort
         from huggingface_hub import hf_hub_download
@@ -148,8 +177,23 @@ class NLIScorer:
         self._tok.enable_padding()
         self._session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
         self._inputs = {i.name for i in self._session.get_inputs()}
+        self._window_sentences = window_sentences
 
-    def support(self, pairs: Sequence[tuple[str, str]], batch_size: int = 16) -> list[float]:
+    def support(self, pairs: Sequence[tuple[Source, str]]) -> list[float]:
+        """Best entailment score over the windows of each source."""
+        flat = [
+            (i, window, claim)
+            for i, (source, claim) in enumerate(pairs)
+            for window in source_windows(source, self._window_sentences)
+        ]
+        flat.sort(key=lambda item: len(item[1]))  # similar lengths per batch = less padding
+        best = [0.0] * len(pairs)
+        scores = self._entailment([(window, claim) for _, window, claim in flat])
+        for (i, _, _), score in zip(flat, scores, strict=True):
+            best[i] = max(best[i], score)
+        return best
+
+    def _entailment(self, pairs: Sequence[tuple[str, str]], batch_size: int = 16) -> list[float]:
         out: list[float] = []
         for start in range(0, len(pairs), batch_size):
             batch = pairs[start : start + batch_size]
@@ -173,11 +217,11 @@ class LLMJudgeScorer:
     def __init__(self, llm: LLM):
         self.llm = llm
 
-    def support(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+    def support(self, pairs: Sequence[tuple[Source, str]]) -> list[float]:
         scores = []
-        for premise, claim in pairs:
+        for source, claim in pairs:
             reply = self.llm.complete(
-                [Message("user", JUDGE_PROMPT.format(premise=premise, claim=claim))],
+                [Message("user", JUDGE_PROMPT.format(premise=source.text, claim=claim))],
                 temperature=0.0,
                 max_tokens=5,
             )
@@ -189,9 +233,9 @@ class LLMJudgeScorer:
 class OverlapScorer:
     """Test double: share of the claim's content words found in the premise."""
 
-    def support(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+    def support(self, pairs: Sequence[tuple[Source, str]]) -> list[float]:
         out = []
-        for premise, claim in pairs:
+        for source, claim in pairs:
             c = set(_tokens(claim))
-            out.append(len(c & set(_tokens(premise))) / (len(c) or 1))
+            out.append(len(c & set(_tokens(source.text))) / (len(c) or 1))
         return out

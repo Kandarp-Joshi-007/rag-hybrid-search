@@ -1,0 +1,124 @@
+{"question_id": "q001", "supported": true, "claim": "Employees are expected to take at least 25 days off per year, including national holidays."}
+{"question_id": "q001", "supported": false, "claim": "Employees are expected to take at least 35 days off per year, including national holidays."}
+{"question_id": "q002", "supported": true, "claim": "You do not need your manager's approval for time off."}
+{"question_id": "q002", "supported": false, "claim": "You need your manager's approval before taking time off."}
+{"question_id": "q003", "supported": true, "claim": "To book a day off, use the Time Off by Deel app in Slack."}
+{"question_id": "q003", "supported": false, "claim": "To book a day off, use the Workday app in Slack."}
+{"question_id": "q004", "supported": true, "claim": "The monthly User Limit in Brex is $5,000 per month."}
+{"question_id": "q004", "supported": false, "claim": "The monthly User Limit in Brex is $500 per month."}
+{"question_id": "q005", "supported": true, "claim": "Laptops are not covered by the individual Brex limit, so you need to ask the people and ops team."}
+{"question_id": "q005", "supported": false, "claim": "You can buy a laptop on your Brex card without asking anyone."}
+{"question_id": "q006", "supported": true, "claim": "Options vest over 4 years with a 1-year cliff."}
+{"question_id": "q006", "supported": false, "claim": "Options vest over 3 years with no cliff."}
+{"question_id": "q007", "supported": true, "claim": "If you leave, you have 10 years from the grant date to exercise your vested options."}
+{"question_id": "q007", "supported": false, "claim": "If you leave, you have 90 days to exercise your vested options."}
+{"question_id": "q008", "supported": true, "claim": "If you are let go because the company is acquired, all of your unvested shares vest immediately."}
+{"question_id": "q008", "supported": false, "claim": "If you are let go because the company is acquired, you lose all of your unvested shares."}
+{"question_id": "q009", "supported": true, "claim": "UK team members are granted options under an EMI scheme or a CSOP scheme."}
+{"question_id": "q009", "supported": false, "claim": "UK team members are granted options only as unapproved options with no tax advantages."}
+{"question_id": "q010", "supported": true, "claim": "By default, you need to give 30 days' notice if you resign."}
+{"question_id": "q010", "supported": false, "claim": "By default, you need to give 90 days' notice if you resign."}
+{"question_id": "q011", "supported": true, "claim": "Tim and James make any final decision to let someone go."}
+{"question_id": "q011", "supported": false, "claim": "The team lead alone makes the final decision to let someone go."}
+{"question_id": "q012", "supported": true, "claim": "PostHog does not currently offer part-time work."}
+{"question_id": "q012", "supported": false, "claim": "PostHog offers part-time work to anyone who asks for it."}
+{"question_id": "q013", "supported": true, "claim": "Spending a few hours a month on a paid side gig is acceptable."}
+{"question_id": "q013", "supported": false, "claim": "Spending two days a week on a paid side gig is acceptable."}
+{"question_id": "q014", "supported": true, "claim": "Message Kendal to get added to the company WeWork account."}
+{"question_id": "q014", "supported": false, "claim": "Message Charles to get added to the company WeWork account."}
+{"question_id": "q015", "supported": true, "claim": "Small teams have their own offsite at least once a year."}
+{"question_id": "q015", "supported": false, "claim": "Small teams have their own offsite every month."}
+{"question_id": "q016", "supported": true, "claim": "A Staff level person consistently owns and drives large projects that impact the entire company."}
+{"question_id": "q016", "supported": false, "claim": "A Staff level person works only on small tasks within their own team."}
+{"question_id": "q017", "supported": true, "claim": "PostHog rarely hires people at the Junior level."}
+{"question_id": "q017", "supported": false, "claim": "Most of the people PostHog hires are at the Junior level."}
+{"question_id": "q018", "supported": true, "claim": "You can spend up to $50 a month on books without extra permission."}
+{"question_id": "q018", "supported": false, "claim": "You can spend up to $200 a month on books without extra permission."}
+{"question_id": "q019", "supported": true, "claim": "The books budget can be used for audiobooks and podcasts as well."}
+{"question_id": "q019", "supported": false, "claim": "The books budget cannot be used for audiobooks or podcasts."}
+{"question_id": "q020", "supported": true, "claim": "BookHog is PostHog's monthly book club."}
+{"question_id": "q020", "supported": false, "claim": "BookHog is PostHog's weekly running club."}
+{"question_id": "q021", "supported": true, "claim": "Keeper test responses are not made visible to the person being assessed."}
+{"question_id": "q021", "supported": false, "claim": "Keeper test responses are shared with the person being assessed."}
+{"question_id": "q022", "supported": true, "claim": "A disciplinary or grievance process is expected to take around 4 weeks."}
+{"question_id": "q022", "supported": false, "claim": "A disciplinary or grievance process is expected to take around 4 days."}
+{"question_id": "q023", "supported": true, "claim": "Employees of PostHog Inc in the US get paid on the 15th and the last day of the month."}
+{"question_id": "q023", "supported": false, "claim": "Employees of PostHog Inc in the US get paid once a month, on the 25th."}
+{"question_id": "q024", "supported": true, "claim": "UK employees can find their payslips in Sage."}
+{"question_id": "q024", "supported": false, "claim": "UK employees can find their payslips in Gusto."}
+{"question_id": "q025", "supported": true, "claim": "In Canada, employees are paid every two weeks."}
+{"question_id": "q025", "supported": false, "claim": "In Canada, employees are paid once a month."}
+{"question_id": "q026", "supported": true, "claim": "A change to your pay takes effect from the 1st of the month following your review."}
+{"question_id": "q026", "supported": false, "claim": "A change to your pay takes effect immediately and is backdated to January."}
+{"question_id": "q027", "supported": true, "claim": "The preferred way to communicate about work is asynchronously, in GitHub issues or pull requests."}
+{"question_id": "q027", "supported": false, "claim": "The preferred way to communicate about work is in scheduled video meetings."}
+{"question_id": "q028", "supported": true, "claim": "A small team must have between 2 and 6 people."}
+{"question_id": "q028", "supported": false, "claim": "A small team must have between 8 and 12 people."}
+{"question_id": "q029", "supported": true, "claim": "The team lead is not necessarily the most experienced person on the team."}
+{"question_id": "q029", "supported": false, "claim": "The team lead is always the most experienced person on the team."}
+{"question_id": "q030", "supported": true, "claim": "Teams generally run sprint planning once a week or every two weeks."}
+{"question_id": "q030", "supported": false, "claim": "Teams generally run sprint planning once a quarter."}
+{"question_id": "q031", "supported": true, "claim": "The budget for the all-company offsite is up to $3,000 per person in total."}
+{"question_id": "q031", "supported": false, "claim": "The budget for the all-company offsite is up to $8,000 per person in total."}
+{"question_id": "q032", "supported": true, "claim": "Passkeys are the preferred MFA method."}
+{"question_id": "q032", "supported": false, "claim": "SMS codes are the preferred MFA method."}
+{"question_id": "q033", "supported": true, "claim": "Stamphog is an AI approval agent that can approve eligible human-authored PRs."}
+{"question_id": "q033", "supported": false, "claim": "Stamphog is a human reviewer rota for approving PRs."}
+{"question_id": "q034", "supported": true, "claim": "You can ask for an urgent review in the #dev-stamp-exchange Slack channel."}
+{"question_id": "q034", "supported": false, "claim": "You can ask for an urgent review in the #general Slack channel."}
+{"question_id": "q035", "supported": true, "claim": "Agent-authored PRs always require a human review."}
+{"question_id": "q035", "supported": false, "claim": "Agent-authored PRs can be merged without a human review."}
+{"question_id": "q036", "supported": true, "claim": "Type /incident in Slack to declare an incident."}
+{"question_id": "q036", "supported": false, "claim": "Type /panic in Slack to declare an incident."}
+{"question_id": "q037", "supported": true, "claim": "When in doubt, you should raise an incident."}
+{"question_id": "q037", "supported": false, "claim": "When in doubt, you should wait and not raise an incident."}
+{"question_id": "q038", "supported": true, "claim": "Escalation schedules are configured in Terraform, with one block per team."}
+{"question_id": "q038", "supported": false, "claim": "Escalation schedules are configured in a shared Google Sheet."}
+{"question_id": "q039", "supported": true, "claim": "One person per engineering team is Support Hero each week."}
+{"question_id": "q039", "supported": false, "claim": "One person per engineering team is Support Hero for a full quarter."}
+{"question_id": "q040", "supported": true, "claim": "Nobody knows why some teams call the Support Hero Luigi."}
+{"question_id": "q040", "supported": false, "claim": "The Support Hero is called Luigi after the founder's dog."}
+{"question_id": "q041", "supported": true, "claim": "posthog-js version 1.297.3 was compromised in the Shai-Hulud attack."}
+{"question_id": "q041", "supported": false, "claim": "posthog-js version 2.104.1 was compromised in the Shai-Hulud attack."}
+{"question_id": "q042", "supported": true, "claim": "The attack started at 4:11 AM UTC on November 24th."}
+{"question_id": "q042", "supported": false, "claim": "The attack started at 9:30 PM UTC on December 2nd."}
+{"question_id": "q043", "supported": true, "claim": "Logs collected more than 3 days earlier in the US region were lost."}
+{"question_id": "q043", "supported": false, "claim": "Logs collected in the EU region over the last 30 days were lost."}
+{"question_id": "q044", "supported": true, "claim": "PostHog produces about 500MB/s of logs from across its systems."}
+{"question_id": "q044", "supported": false, "claim": "PostHog produces about 5MB/s of logs from across its systems."}
+{"question_id": "q045", "supported": true, "claim": "Candidates get paid for the SuperDay."}
+{"question_id": "q045", "supported": false, "claim": "Candidates are not paid for the SuperDay."}
+{"question_id": "q046", "supported": true, "claim": "The technical interview is a 60 minute architecture and design discussion with an engineer."}
+{"question_id": "q046", "supported": false, "claim": "The technical interview is a 3 hour live coding test with no discussion."}
+{"question_id": "q047", "supported": true, "claim": "Support engineers get 2 support zero weeks each quarter."}
+{"question_id": "q047", "supported": false, "claim": "Support engineers get 6 support zero weeks each quarter."}
+{"question_id": "q048", "supported": true, "claim": "PostHog matches 401k contributions up to 4%."}
+{"question_id": "q048", "supported": false, "claim": "PostHog matches 401k contributions up to 10%."}
+{"question_id": "q049", "supported": true, "claim": "The company pays 100% of the premium for the Platinum plan and 75% for dependents."}
+{"question_id": "q049", "supported": false, "claim": "The company pays 50% of the premium for the Platinum plan and nothing for dependents."}
+{"question_id": "q050", "supported": true, "claim": "In the UK, team members contribute 5% to the pension and PostHog contributes 4%."}
+{"question_id": "q050", "supported": false, "claim": "In the UK, team members contribute 2% to the pension and PostHog contributes 12%."}
+{"question_id": "q051", "supported": true, "claim": "Private healthcare in the UK is provided by Aviva."}
+{"question_id": "q051", "supported": false, "claim": "Private healthcare in the UK is provided by Bupa."}
+{"question_id": "q052", "supported": true, "claim": "The 401k plan is managed by Vestwell."}
+{"question_id": "q052", "supported": false, "claim": "The 401k plan is managed by Fidelity."}
+{"question_id": "q053", "supported": true, "claim": "70% of customers find PostHog through word of mouth."}
+{"question_id": "q053", "supported": false, "claim": "70% of customers find PostHog through paid advertising."}
+{"question_id": "q054", "supported": true, "claim": "Managers are not responsible for setting compensation."}
+{"question_id": "q054", "supported": false, "claim": "Managers set the salaries of their direct reports."}
+{"question_id": "q055", "supported": true, "claim": "PostHog expects to fail at moonshot goals about 50% of the time."}
+{"question_id": "q055", "supported": false, "claim": "PostHog expects to fail at moonshot goals about 5% of the time."}
+{"question_id": "q056", "supported": true, "claim": "PostHog focuses on inbound because developers are hard to convince with cold calls."}
+{"question_id": "q056", "supported": false, "claim": "PostHog relies mainly on cold calling to sell to developers."}
+{"question_id": "q057", "supported": true, "claim": "Someone from the team meets the new hire in person during their first week."}
+{"question_id": "q057", "supported": false, "claim": "New hires do not meet anyone from their team until the next company offsite."}
+{"question_id": "q058", "supported": true, "claim": "PostHog does not set deadlines for projects."}
+{"question_id": "q058", "supported": false, "claim": "PostHog sets a fixed deadline for every project."}
+{"question_id": "q059", "supported": false, "claim": "Employees must wear business casual clothing in the office.", "doc_id": "customer-success/engaging-unengaged-customers.md"}
+{"question_id": "q060", "supported": false, "claim": "PostHog offers pet insurance to all employees.", "doc_id": "people/spending-money.md"}
+{"question_id": "q061", "supported": false, "claim": "The CEO's favorite programming language is Python.", "doc_id": "company/adding-tools.md"}
+{"question_id": "q062", "supported": false, "claim": "The PostHog headquarters building has six floors.", "doc_id": "growth/sales/how-we-work.md"}
+{"question_id": "q063", "supported": false, "claim": "You can carry over up to 5 unused vacation days into next year.", "doc_id": "people/time-off.md"}
+{"question_id": "q064", "supported": false, "claim": "Around 40 people work in the Tokyo office.", "doc_id": "company/small-teams.md"}
+{"question_id": "q065", "supported": false, "claim": "The office WiFi password is on the wall by reception.", "doc_id": "people/hogpatch.md"}
+{"question_id": "q066", "supported": false, "claim": "PostHog trades under the stock ticker symbol PHOG.", "doc_id": "people/share-options.mdx"}

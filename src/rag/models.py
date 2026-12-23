@@ -32,6 +32,10 @@ class Chunk:
     url: str | None = None
 
     @property
+    def breadcrumb(self) -> str:
+        return " > ".join((self.title, *self.heading_path))
+
+    @property
     def embed_text(self) -> str:
         """Text that is actually embedded / indexed.
 
@@ -39,8 +43,7 @@ class Chunk:
         header") lets a chunk like "You get 25 days." match a query about
         "vacation policy" even though the chunk itself never says "vacation".
         """
-        crumbs = " > ".join((self.title, *self.heading_path))
-        return f"{crumbs}\n\n{self.text}"
+        return f"{self.breadcrumb}\n\n{self.text}"
 
 
 @dataclass(frozen=True)

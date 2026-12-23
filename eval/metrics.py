@@ -30,6 +30,8 @@ class EvalQuestion:
     gold_docs: tuple[str, ...]
     evidence: tuple[str, ...]
     reference_answer: str | None
+    # "tune" questions may be used to choose settings; "holdout" ones only to report scores.
+    split: str = "holdout"
 
     @classmethod
     def from_json(cls, d: dict) -> EvalQuestion:
@@ -41,6 +43,7 @@ class EvalQuestion:
             gold_docs=tuple(d["gold_docs"]),
             evidence=tuple(d["evidence"]),
             reference_answer=d.get("reference_answer"),
+            split=d.get("split", "holdout"),
         )
 
 
