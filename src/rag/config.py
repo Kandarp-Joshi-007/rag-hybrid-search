@@ -62,7 +62,9 @@ class Settings(BaseSettings):
 
     # --- Citation verification ---------------------------------------------------
     verifier: VerifierKind = "nli"
-    support_threshold: float = Field(0.5, ge=0.0, le=1.0)
+    # The NLI model reads each source in windows of 1..N sentences; 0 = whole passage.
+    nli_window_sentences: int = Field(3, ge=0, le=10)
+    support_threshold: float = Field(0.7, ge=0.0, le=1.0)
     # Refuse if fewer than this fraction of cited sentences are supported.
     min_supported_fraction: float = Field(0.5, ge=0.0, le=1.0)
 

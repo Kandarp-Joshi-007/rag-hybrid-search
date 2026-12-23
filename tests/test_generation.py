@@ -1,14 +1,17 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 import pytest
 
 from rag.config import Settings
 from rag.generation.prompts import REFUSAL_TOKEN, build_answer_prompt
 from rag.generation.verify import (
+    NLIScorer,
     OverlapScorer,
+    Source,
     extract_citations,
+    source_windows,
     split_sentences,
     strip_citations,
     verify_answer,
@@ -63,11 +66,30 @@ def test_split_sentences_handles_bullets() -> None:
 
 def test_verify_answer_scores_each_citation() -> None:
     answer = "Everyone gets 25 days off a year [1]. Laptops are bought with Brex [2]."
-    sources = {1: "take at least 25 days off a year", 2: "Laptops are not covered, ask ops"}
+    sources = {
+        1: Source("take at least 25 days off a year"),
+        2: Source("Laptops are not covered, ask ops"),
+    }
     v = verify_answer(answer, {1: _cite(1), 2: _cite(2)}, sources, OverlapScorer(), threshold=0.6)
     assert [c.supported for c in v.sentences] == [True, False]
     assert v.supported_fraction == 0.5
     assert v.citation_precision == 0.5
+
+
+def test_source_windows_are_short_and_keep_the_heading() -> None:
+    src = Source("One a. Two b.\n- Three c", "Payroll > UK")
+    assert source_windows(src, 2) == [
+        "Payroll > UK. One a.",
+        "Payroll > UK. Two b.",
+        "Payroll > UK. - Three c",
+        "Payroll > UK. One a. Two b.",
+        "Payroll > UK. Two b. - Three c",
+    ]
+
+
+def test_source_windows_zero_means_whole_passage() -> None:
+    assert source_windows(Source("One a. Two b."), 0) == ["One a. Two b."]
+    assert source_windows(Source("One a."), 3) == ["One a."]
 
 
 def test_verify_counts_uncited_factual_sentences() -> None:
@@ -172,3 +194,23 @@ def test_api_providers_need_keys(provider: str, env: str, monkeypatch: pytest.Mo
 def test_ollama_needs_no_key() -> None:
     llm = make_llm(Settings(llm_provider="ollama", _env_file=None))  # type: ignore[call-arg]
     assert llm.provider == "ollama" and llm.model
+
+
+# ---- NLI scorer -------------------------------------------------------------------------
+class _StubNLI(NLIScorer):
+    """NLIScorer without the model: a window entails the claim only if it is short enough."""
+
+    def __init__(self, window_sentences: int):
+        self._window_sentences = window_sentences
+
+    def _entailment(self, pairs: Sequence[tuple[str, str]], batch_size: int = 16) -> list[float]:
+        return [0.9 if claim in window and len(window) < 40 else 0.1 for window, claim in pairs]
+
+
+def test_nli_finds_support_inside_a_long_passage() -> None:
+    long = Source("We like offsites. Notice is 30 days. Hand over your work before you leave.")
+    other = Source("Payslips are in Sage.")
+    pairs = [(long, "Notice is 30 days"), (other, "Notice is 30 days")]
+    assert _StubNLI(window_sentences=3).support(pairs) == [0.9, 0.1]
+    assert _StubNLI(window_sentences=0).support(pairs) == [0.1, 0.1]
+    assert _StubNLI(window_sentences=3).support([]) == []

@@ -55,7 +55,9 @@ def build_scorer(s: Settings, llm: LLM) -> SupportScorer | None:
         return LLMJudgeScorer(llm)
     if s.nli_model == "overlap":
         return OverlapScorer()
-    return NLIScorer(s.nli_model, _cache(s), s.nli_revision)
+    return NLIScorer(
+        s.nli_model, _cache(s), s.nli_revision, window_sentences=s.nli_window_sentences
+    )
 
 
 def build_service(s: Settings, c: Components | None = None) -> RAGService:
