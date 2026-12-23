@@ -33,23 +33,38 @@ Measured on 66 hand-labelled questions, on a laptop (Ryzen 7 4800H, 16 GB RAM, R
   reranking the gap is small: it ranks better on 15 questions, worse on 13 and ties on 30.
 
 **End to end** (`qwen2.5:7b` Q4_K_M through Ollama with a 4096-token context, markdown chunker,
-hybrid + rerank, run 22 December 2026)
+hybrid + rerank, run 23 December 2026). "Before" is the same setup on 22 December, when the citation
+checker compared each sentence with the whole cited passage. It now compares the sentence with short
+windows of the passage, under the passage's heading, and needs a score of 0.7 instead of 0.5. Holdout
+is the 33 questions that were not used to choose those settings.
 
-| Metric | Score |
-|---|---|
-| Correct refusal rate (8 unanswerable) | 1.000 |
-| Answer rate (58 answerable) | 0.310 |
-| Answer correctness, LLM judge (the 18 answered) | 0.778 |
-| Faithfulness (NLI, including withheld drafts) | 0.297 |
-| Citation precision (the 18 answered) | 0.769 |
-| Answers citing a relevant chunk (the 18 answered) | 0.667 |
-| Latency p50 / p95 | 8.7 s / 17.0 s |
+| Metric | Before, all | After, all | Before, holdout | After, holdout |
+|---|---|---|---|---|
+| Correct refusals (unanswerable) | 8 of 8 | 8 of 8 | 4 of 4 | 4 of 4 |
+| Answered (answerable) | 18 of 58 | 43 of 58 | 10 of 29 | 20 of 29 |
+| Answered and judged correct | 14 | 37 | 7 | 15 |
+| Answered and judged wrong | 4 | 6 | 3 | 5 |
+| Withheld by the citation checker | 37 | 12 | 16 | 6 |
+| Answers citing a relevant chunk | 12 of 18 | 32 of 43 | 6 of 10 | 12 of 20 |
 
-- **The citation checker is too strict.** It withheld 37 of the 58 answerable questions. The same
-  LLM judge marked 31 of those 37 drafts correct, and some nearly quote the source. The small NLI
-  model often misses support inside a long passage, so the low answer rate and faithfulness mostly
-  measure the checker, not the LLM.
-- **Treat the judge scores as weak evidence.** The same 7B model wrote the answers and judged them.
+After the change, faithfulness is 0.776, citation precision is 0.880, and latency is 8.7 s p50 and
+17.7 s p95.
+
+**Citation checker alone**, on 124 claims with a known answer: one true claim per answerable question,
+and one false claim per question that usually changes a single fact.
+
+| Metric | Before, all | After, all | Before, holdout | After, holdout |
+|---|---|---|---|---|
+| True claims accepted | 28 of 58 | 50 of 58 | 15 of 29 | 23 of 29 |
+| False claims rejected | 66 of 66 | 64 of 66 | 33 of 33 | 32 of 33 |
+
+- **The checker is still imperfect.** It withholds some correct answers, and it now accepts 2 of the 66
+  false claims.
+- **The 8 refusals don't test the checker.** Those questions are all stopped earlier, by the relevance
+  gate or by the LLM. The false claims are what test it.
+- **Treat the correctness counts as weak evidence.** The same 7B model wrote the answers and judged
+  them. The claims were written with an AI assistant and checked against the handbook text, and the
+  holdout set is small.
 <!-- RESULTS:END -->
 
 ## Architecture
@@ -86,7 +101,7 @@ flowchart LR
 | Fusion | Reciprocal Rank Fusion inside Qdrant's Query API | No score normalisation; one round trip; filters apply to both legs |
 | Rerank | Cross-encoder `ms-marco-MiniLM-L-6-v2` on 30 candidates | Reads query and chunk together, so it's far more precise than bi-encoders |
 | Grounding | Numbered sources, mandatory `[n]` citations, `INSUFFICIENT_CONTEXT` escape hatch | Makes claims checkable |
-| Verification | NLI cross-encoder (DeBERTa-v3-xsmall) scores P(entailment) for each sentence and its cited source | Relevance is not support; an NLI model checks support, locally and for free |
+| Verification | NLI cross-encoder (DeBERTa-v3-xsmall) scores P(entailment) for each sentence against 1 to 3 sentence windows of its cited source | Relevance is not support; an NLI model checks support, locally and for free |
 | Refusal | Three layers: retrieval score gate, prompted refusal, failed verification | Says "I don't know" instead of guessing |
 | LLM | Provider registry: `ollama` (default, free), `openai`, `anthropic`, `openai_compatible` | Swap with one env var; no LangChain |
 | Store | Qdrant (embedded for dev/CI, server in Docker) | Native sparse + dense hybrid, payload filters |
@@ -169,6 +184,9 @@ Example response (abridged, illustrative):
   `semantic` (paraphrased: "Do I need my manager to sign off before I go on holiday?").
 - **8 unanswerable** (dress code, pet insurance, ...) to measure refusals.
 
+Each question is marked `tune` or `holdout`. Settings may be chosen on `tune` questions only.
+`eval/support_pairs.jsonl` holds the true and false claims that test the citation checker.
+
 Relevance doesn't depend on chunking: a retrieved chunk counts as relevant if it comes
 from a gold document **and** contains one of the question's evidence phrases. That is
 what lets us compare chunkers on the same labels. The runner refuses to start if any
@@ -183,15 +201,18 @@ evidence phrase is missing from its document.
 | Citation precision | Share of (sentence, citation) pairs that are supported |
 | Correct refusal rate | Share of unanswerable questions that were refused |
 | Answer rate | Share of answerable questions that were answered, not refused |
+| True claims accepted / false claims rejected | How often the citation checker is right on claims with a known answer (`--checker`) |
 | Answer correctness | LLM judge: does the answer agree with the reference answer (`--judge`) |
 
 ```bash
 python -m eval.run_eval --chunkers markdown fixed     # retrieval ablation; the first run also builds both indexes
+python -m eval.run_eval --skip-retrieval --checker    # citation checker on true and false claims, no LLM needed
 python -m eval.run_eval --skip-retrieval --generate --judge
 ```
 
-CI runs the retrieval ablation on every push and fails if scores drop below
-[`eval/thresholds.json`](eval/thresholds.json). The results table goes to the job summary.
+CI runs the retrieval ablation and the checker test on every pull request, and fails if scores drop
+below [`eval/thresholds.json`](eval/thresholds.json). The floors sit slightly under the measured scores.
+The results table goes to the job summary.
 
 ## Project structure
 
